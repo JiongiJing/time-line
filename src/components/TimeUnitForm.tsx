@@ -4,6 +4,18 @@ import { useState, useEffect } from 'react';
 import type { TimeUnit, CreateTimeUnitInput, MediaItem } from '@/lib/types';
 import MediaUpload from './MediaUpload';
 
+// UTC ISO (e.g. "2026-05-07T07:00:00.000Z") → datetime-local format in local time
+function utcToLocalInput(utcIso: string): string {
+  const d = new Date(utcIso);
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// Current local time as datetime-local input value
+function nowLocalInput(): string {
+  return utcToLocalInput(new Date().toISOString());
+}
+
 interface TimeUnitFormProps {
   open: boolean;
   onClose: () => void;
@@ -35,7 +47,7 @@ export default function TimeUnitForm({
     if (editingUnit) {
       setTitle(editingUnit.title);
       setDescription(editingUnit.description || '');
-      setTimestamp(editingUnit.timestamp.slice(0, 16));
+      setTimestamp(utcToLocalInput(editingUnit.timestamp));
       setLocation(editingUnit.location || '');
       setLatitude(editingUnit.latitude?.toString() || '');
       setLongitude(editingUnit.longitude?.toString() || '');
@@ -43,7 +55,7 @@ export default function TimeUnitForm({
     } else {
       setTitle('');
       setDescription('');
-      setTimestamp(new Date().toISOString().slice(0, 16));
+      setTimestamp(nowLocalInput());
       setLocation('');
       setLatitude('');
       setLongitude('');
