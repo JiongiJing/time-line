@@ -51,7 +51,7 @@ export default function Timeline() {
     await fetchTimeUnits();
   };
 
-  const handleUpdate = async (data: CreateTimeUnitInput, _files: File[]) => {
+  const handleUpdate = async (data: CreateTimeUnitInput, files: File[]) => {
     if (!editingUnit) return;
     const res = await fetch(`/api/time-units/${editingUnit.id}`, {
       method: 'PUT',
@@ -59,6 +59,22 @@ export default function Timeline() {
       body: JSON.stringify(data),
     });
     if (!res.ok) throw new Error('更新失败');
+
+    if (files.length > 0) {
+      const formData = new FormData();
+      files.forEach((f) => formData.append('files', f));
+      await fetch(`/api/time-units/${editingUnit.id}/media`, {
+        method: 'POST',
+        body: formData,
+      });
+    }
+
+    await fetchTimeUnits();
+  };
+
+  const handleDeleteMedia = async (mediaId: number) => {
+    const res = await fetch(`/api/media/${mediaId}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('删除媒体失败');
     await fetchTimeUnits();
   };
 
@@ -145,6 +161,7 @@ export default function Timeline() {
         open={formOpen}
         onClose={() => { setFormOpen(false); setEditingUnit(null); }}
         onSubmit={editingUnit ? handleUpdate : handleCreate}
+        onDeleteMedia={handleDeleteMedia}
         editingUnit={editingUnit}
       />
 

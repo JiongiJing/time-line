@@ -1,17 +1,24 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import type { TimeUnit, CreateTimeUnitInput } from '@/lib/types';
+import type { TimeUnit, CreateTimeUnitInput, MediaItem } from '@/lib/types';
 import MediaUpload from './MediaUpload';
 
 interface TimeUnitFormProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (data: CreateTimeUnitInput, files: File[]) => Promise<void>;
+  onDeleteMedia?: (mediaId: number) => Promise<void>;
   editingUnit?: TimeUnit | null;
 }
 
-export default function TimeUnitForm({ open, onClose, onSubmit, editingUnit }: TimeUnitFormProps) {
+export default function TimeUnitForm({
+  open,
+  onClose,
+  onSubmit,
+  onDeleteMedia,
+  editingUnit,
+}: TimeUnitFormProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [timestamp, setTimestamp] = useState('');
@@ -21,6 +28,8 @@ export default function TimeUnitForm({ open, onClose, onSubmit, editingUnit }: T
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const [existingMedia, setExistingMedia] = useState<MediaItem[]>([]);
+  const [deletingMediaIds, setDeletingMediaIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (editingUnit) {
@@ -30,6 +39,7 @@ export default function TimeUnitForm({ open, onClose, onSubmit, editingUnit }: T
       setLocation(editingUnit.location || '');
       setLatitude(editingUnit.latitude?.toString() || '');
       setLongitude(editingUnit.longitude?.toString() || '');
+      setExistingMedia(editingUnit.media || []);
     } else {
       setTitle('');
       setDescription('');
@@ -37,8 +47,10 @@ export default function TimeUnitForm({ open, onClose, onSubmit, editingUnit }: T
       setLocation('');
       setLatitude('');
       setLongitude('');
+      setExistingMedia([]);
     }
     setFiles([]);
+    setDeletingMediaIds(new Set());
     setError('');
   }, [editingUnit, open]);
 
@@ -68,6 +80,32 @@ export default function TimeUnitForm({ open, onClose, onSubmit, editingUnit }: T
       setError('保存失败，请重试');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleDeleteExistingMedia = async (mediaId: number) => {
+    if (!onDeleteMedia) return;
+    setDeletingMediaIds((prev) => new Set(prev).add(mediaId));
+    try {
+      await onDeleteMedia(mediaId);
+      setExistingMedia((prev) => prev.filter((m) => m.id !== mediaId));
+    } catch {
+      setError('删除媒体失败');
+    } finally {
+      setDeletingMediaIds((prev) => {
+        const next = new Set(prev);
+        next.delete(mediaId);
+        return next;
+      });
+    }
+  };
+
+  const getMediaLabel = (type: MediaItem['type']) => {
+    switch (type) {
+      case 'image': return '📷';
+      case 'video': return '🎬';
+      case 'gif': return '🎞️';
+      case 'audio': return '🎵';
     }
   };
 
@@ -154,12 +192,54 @@ export default function TimeUnitForm({ open, onClose, onSubmit, editingUnit }: T
             </div>
           </div>
 
-          {!editingUnit && (
+          {/* Existing media list in edit mode */}
+          {editingUnit && existingMedia.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">媒体文件</label>
-              <MediaUpload onFilesSelected={setFiles} uploading={uploading} />
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                已有媒体 ({existingMedia.length})
+              </label>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {existingMedia.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-3 bg-gray-50 rounded-lg p-2 pr-3"
+                  >
+                    <div className="w-12 h-12 flex-shrink-0 rounded-md overflow-hidden bg-gray-200 flex items-center justify-center text-lg">
+                      {(item.type === 'image' || item.type === 'gif') ? (
+                        <img
+                          src={item.filepath}
+                          alt={item.filename}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        getMediaLabel(item.type)
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-gray-700 truncate">{item.filename}</p>
+                      <p className="text-xs text-gray-400">{item.type}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteExistingMedia(item.id)}
+                      disabled={deletingMediaIds.has(item.id)}
+                      className="text-red-400 hover:text-red-600 text-xs px-2 py-1 rounded hover:bg-red-50 disabled:opacity-50 transition-colors"
+                    >
+                      {deletingMediaIds.has(item.id) ? '删除中...' : '删除'}
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
+
+          {/* Media upload — always visible */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              {editingUnit ? '添加新媒体' : '媒体文件'}
+            </label>
+            <MediaUpload onFilesSelected={setFiles} uploading={uploading} />
+          </div>
 
           <div className="flex gap-3 pt-2">
             <button

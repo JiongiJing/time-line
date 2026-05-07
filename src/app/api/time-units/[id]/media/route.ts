@@ -1,26 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTimeUnitById, createMediaItem, getMediaByTimeUnitId } from '@/lib/db';
 import type { MediaItem } from '@/lib/types';
+import { getMediaCategory } from '@/lib/media-types';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
-
-const ALLOWED_TYPES: Record<string, MediaItem['type']> = {
-  'image/jpeg': 'image',
-  'image/png': 'image',
-  'image/webp': 'image',
-  'image/gif': 'gif',
-  'video/mp4': 'video',
-  'video/webm': 'video',
-  'audio/mpeg': 'audio',
-  'audio/wav': 'audio',
-  'audio/ogg': 'audio',
-  'audio/webm': 'audio',
-};
-
-function getMediaType(mimeType: string): MediaItem['type'] | null {
-  return ALLOWED_TYPES[mimeType] || null;
-}
 
 export async function POST(
   request: NextRequest,
@@ -52,7 +36,7 @@ export async function POST(
     const uploaded: MediaItem[] = [];
 
     for (const file of files) {
-      const mediaType = getMediaType(file.type);
+      const mediaType = getMediaCategory(file.type, file.name);
       if (!mediaType) {
         continue;
       }
